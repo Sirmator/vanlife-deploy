@@ -1,0 +1,52 @@
+services:
+
+  # ─── Base de données MySQL (test local uniquement) ───
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: vanlife
+      MYSQL_USER: vanlife_user
+      MYSQL_PASSWORD: vanlife_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── API NestJS ───
+  api:
+    build:
+      context: ./414-vanlife-api
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: vanlife_user
+      DB_PASSWORD: vanlife_password
+      DB_NAME: vanlife
+      JWT_SECRET: localsecretkey
+      FRONTEND_URL: http://localhost:80
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ─── Frontend React + nginx ───
+  frontend:
+    build:
+      context: ./414-vanlife-frontend
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+
+volumes:
+  db_data:
